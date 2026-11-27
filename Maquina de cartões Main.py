@@ -4,9 +4,9 @@ Taxas = {"pix": 10, "credito_2x": 20, "credito_3x": 25, "boleto": 10}
 produtos = {"cafe": 2.50, "suco": 5.00}
 comanda = {}
 
-
 sim = 1
 nao = 2
+
 loguin = False
 menu_inicial = False
 
@@ -15,9 +15,10 @@ def calcular_p (valor_produto,v_p):
     acrecimo = v_p * v_decimal
     return acrecimo
 
-def desconto ():
-    desconto = calcular_p(valor_produto,valor_total)
-    valor_total = desconto - valor_produto
+def desconto (total, v_p):
+    v_decimal = v_p / 100
+    redução = total * v_decimal
+    return redução
 
 while loguin == False:
     print(f"\nbem-vindo!\n\nja possui um usuario?\n\nSe sim, digite [{sim}]!\nse não, digite [{nao}]!\n")
@@ -26,7 +27,7 @@ while loguin == False:
 
     if entrada1 == 1:
 
-        usuario = str(input("digite seu nome de usuario: "))
+        usuario = str(input("digite seu nome de usuario: ")).lower()
 
         if usuario in conta:
 
@@ -45,10 +46,25 @@ while loguin == False:
 
                         if Funções == "iniciar compra":
 
-                            iniciar_compra = int(input(f"\n\ndeseja iniciar uma compra?\n\nSe sim, digite {sim} \nse não, digite {nao}!\n: "))
+                            iniciar_compra = int(input(f"\n\ndeseja iniciar uma compra?\n\nSe sim, digite {sim}! \nse não, digite {nao}!\n: "))
 
                             if iniciar_compra == sim:
-                                valor_produto = float(input("\nqual o valor do produto?: "))
+                                while True:
+                                   
+                                    produto = input("digite o nome do produto(ou 'sair' para encerrar): ").lower()
+                                    if produto == "sair":
+                                        break
+                                    if produto in produtos:
+                                        quantidade = int(input(f"digite a quantidade de {produto}: "))
+                                        if produto in comanda:
+                                            comanda[produto] += quantidade 
+                                        else:
+                                            comanda[produto] = quantidade 
+                                    else:
+                                        print("produto não disponível")
+                                total = sum(produtos[produto] * quantidade for produto, quantidade in comanda.items())
+                                print(f"comanda finalizada. total a pagar: R$", total)
+
                                 pix = 1
                                 credito_2x = 2
                                 credito_3x = 3
@@ -59,38 +75,38 @@ while loguin == False:
                                 forma_Pagamento = int(input("\nescolha sua forma de pagamento: "))
 
                                 if forma_Pagamento == pix:
-                                    acrecimo = calcular_p(valor_produto,10 )
-                                    valor_total = acrecimo + valor_produto
-                                    print(f"\no valor total da sua compra é: {valor_total}")
+                                    acrecimo = desconto(total,10 )
+                                    valor_total = total - acrecimo
+                                    print(f"\no valor total da sua compra é: R$ {valor_total}")
+
 
                                     finalizar_compra = int(input(f"\n\ndeseja finalizar a compra?\n\nSe sim, digite [{sim}]!\nse não, digite [{nao}]!\n"))
 
                                     if finalizar_compra == sim:
                                         Historico_de_compras.append (valor_total)
                             
-
                                 elif forma_Pagamento == credito_2x:
-                                    acrecimo = calcular_p(valor_produto,20 )
-                                    valor_total = acrecimo + valor_produto
-                                    print(f"\no valor total da sua compra é: {valor_total}")
+                                    acrecimo = calcular_p(total,20 )
+                                    valor_total = acrecimo + total
+                                    print(f"\no valor total da sua compra é: R$ {valor_total}")
                                     finalizar_compra = int(input(f"\n\ndeseja finalizar a compra?\n\nSe sim, digite[{sim}]!\nSe não, digite[{nao}]!\n"))
 
                                     if finalizar_compra == sim:
                                         Historico_de_compras.append (valor_total)
 
                                 elif forma_Pagamento == credito_3x:
-                                    acrecimo = calcular_p(valor_produto,25 )
-                                    valor_total = acrecimo + valor_produto
-                                    print(f"\no valor total da sua compra é: {valor_total}")
+                                    acrecimo = calcular_p(total,25 )
+                                    valor_total = acrecimo + total
+                                    print(f"\no valor total da sua compra é: R$ {valor_total}")
                                     finalizar_compra = int(input(f"\n\ndeseja finalizar a compra?\n\nSe sim, digite [{sim}]!\nse não, digite [{nao}]!\n"))
 
                                     if finalizar_compra == sim:
                                         Historico_de_compras.append (valor_total)
 
                                 elif forma_Pagamento == boleto:
-                                    acrecimo = calcular_p(valor_produto,10 )
-                                    valor_total = acrecimo + valor_produto
-                                    print(f"\no valor total da sua compra é: {valor_total}")
+                                    acrecimo = calcular_p(total,10 )
+                                    valor_total = acrecimo + total
+                                    print(f"\no valor total da sua compra é: R$ {valor_total}")
                                     finalizar_compra = int(input(f"\n\ndeseja finalizar a compra?\n\nSe sim, digite [{sim}]!\nse não, digite [{nao}]!\n"))
                                                                 
                                     if finalizar_compra == sim:
@@ -103,20 +119,28 @@ while loguin == False:
 
                         elif Funções == "Historico de compras":
                             print(Historico_de_compras)
-                            retornar_ao_menu = int(input("deseja retornar ao menu inicial?\n\nse sim digite [{sim}]!\nse não, digite [{nao}]!\n"))
+                            retornar_ao_menu = int(input(f"deseja retornar ao menu inicial?\n\nse sim digite [{sim}]!\nse não, digite [{nao}]!\n"))
 
                             if retornar_ao_menu == sim:
                                 break
 
 #Incompleto
                         elif Funções == "Produtos":
-                            print(produtos)
+                            for produto, preço in produtos.items():
+                                print(f"{produto}: R$ {preço: .2f}")
 
                         elif Funções == "Cadastrar produtos":
-                            print("funcionou4")
+                            cadastrar_produtos = input("digite o nome do produto: ").lower()
+                            preço = float(input("Digite o preço do produto: "))
+                            produtos[cadastrar_produtos] = preço 
+
+                            print("produto cadastrado com sucesso!")
+                            print("produtos disponíveis:")
+                            for produto, preço in produtos.items():
+                                print(f"{produto}: R$ {preço: .2f}")
 
                         elif Funções == "Sair":
-                            deslogar = str(input("deseja desfazer o loguin?: "))
+                            deslogar = str(input("deseja desfazer o loguin?: ")).lower()
 
                             if deslogar == "sim":
                                 loguin = False
