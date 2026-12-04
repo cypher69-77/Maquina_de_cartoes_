@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal Python ao vivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<style>
+  :root {
+    --grain: 0.25;            
+    --peach: #ffd1b8;
+    --pink: #ffb3c7;
+    --lilac: #cdb8ff;
+    --mint: #b5ecd6;
+    --butter: #fff0a8;
+    --plum: #2c2442;
+    --plum-2: #3a3058;
+    --ink: #e9e2ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; padding: 20px 14px;
+    font-family: "Space Mono", ui-monospace, Menlo, Consolas, monospace;
+    color: var(--plum);
+    background: linear-gradient(180deg, var(--lilac) 0%, var(--pink) 45%, var(--peach) 75%, var(--butter) 100%);
+    overflow-x: hidden;
+  }
+
+
+  body::after {
+    content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none;
+    opacity: var(--grain); mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0 0.3  0 0 0 1.4 -0.2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  .sun {
+    position: fixed; z-index: 0; left: 50%; bottom: 14vh; width: min(70vw, 520px); aspect-ratio: 1;
+    transform: translateX(-50%); border-radius: 50%;
+    background: linear-gradient(180deg, var(--butter) 0%, var(--peach) 45%, var(--pink) 100%);
+    -webkit-mask: repeating-linear-gradient(180deg, #000 0 14px, transparent 14px 18px) bottom / 100% 55% no-repeat, linear-gradient(#000, #000) top / 100% 45% no-repeat;
+            mask: repeating-linear-gradient(180deg, #000 0 14px, transparent 14px 18px) bottom / 100% 55% no-repeat, linear-gradient(#000, #000) top / 100% 45% no-repeat;
+    opacity: .9;
+  }
+
+  .floor {
+    position: fixed; z-index: 0; left: -50%; right: -50%; bottom: 0; height: 14vh;
+    background:
+      linear-gradient(var(--lilac) 0 3px, transparent 3px) 0 0 / 100% 28px,
+      linear-gradient(90deg, var(--lilac) 0 3px, transparent 3px) 0 0 / 60px 100%,
+      linear-gradient(180deg, var(--peach), #f3a9c4);
+    transform: perspective(300px) rotateX(55deg); transform-origin: top;
+    opacity: .85;
+  }
+
+  header, .window, footer { position: relative; z-index: 2; width: min(780px, 100%); }
+  header { text-align: center; }
+  h1 {
+    margin: 0; font-family: "Press Start 2P", "Space Mono", monospace; font-weight: 400;
+    font-size: clamp(20px, 5.5vw, 38px); line-height: 1.3; letter-spacing: .02em;
+    color: var(--plum);
+    text-shadow: 3px 3px 0 var(--mint), 6px 6px 0 var(--lilac);
+  }
+  header p { margin: 10px 0 0; font-size: 14px; color: var(--plum); }
+
+  .window {
+    background: var(--plum); border: 3px solid var(--plum); border-radius: 18px; overflow: hidden;
+    box-shadow: 8px 8px 0 var(--mint), 0 0 0 3px var(--plum), 0 30px 60px -20px rgba(44,36,66,.55);
+  }
+  .bar {
+    display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+    background: linear-gradient(90deg, var(--lilac), var(--pink));
+    border-bottom: 3px solid var(--plum); font-size: 13px; font-weight: 700;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--plum); }
+  .dot:nth-child(1) { background: var(--peach); }
+  .dot:nth-child(2) { background: var(--butter); }
+  .dot:nth-child(3) { background: var(--mint); }
+  .bar span { margin-left: 8px; font-family: "Pixelify Sans", "Space Mono", monospace; font-size: 17px; font-weight: 700; }
+  .bar button {
+    margin-left: auto; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer;
+    padding: 5px 12px; border: 2px solid var(--plum); border-radius: 999px;
+    background: var(--butter); color: var(--plum);
+  }
+  .bar button:hover:not(:disabled) { background: var(--mint); }
+  .bar button:disabled { opacity: .5; cursor: wait; }
+  .bar button:focus-visible, .line:focus-visible { outline: 3px solid var(--plum); outline-offset: 2px; }
+
+  #screen {
+    height: min(58dvh, 520px); overflow-y: auto; padding: 16px 16px 24px;
+    background:
+      repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 2px, transparent 2px 4px),
+      radial-gradient(120% 90% at 50% 0%, var(--plum-2), var(--plum));
+    color: var(--mint); font-size: 16px; line-height: 1.5; cursor: text;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  #screen .err { color: var(--pink); }
+  #screen .sys { color: var(--lilac); }
+  #screen .typed { color: var(--butter); }
+  .line {
+    font: inherit; color: var(--butter); background: transparent; border: 0; outline: 0;
+    padding: 0; margin: 0; caret-color: var(--pink); min-width: 1ch; max-width: 100%;
+  }
+  .cursor { display: inline-block; width: .6em; height: 1em; vertical-align: -2px; background: var(--pink); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  footer { text-align: center; font-size: 12px; }
+
+  @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+</style>
+</head>
+<body>
+  <div class="sun"></div>
+  <div class="floor"></div>
+
+  <header>
+    <h1>Python Live</h1>
+    <p>Rode o programa direto no seu aparelho. Clique no terminal e digite.</p>
+  </header>
+
+  <main class="window">
+    <div class="bar">
+      <i class="dot"></i><i class="dot"></i><i class="dot"></i>
+      <span>terminal · python 3</span>
+      <button id="run" disabled>Carregando…</button>
+    </div>
+    <div id="screen" role="log" aria-live="polite"></div>
+  </main>
+
+  <footer>O Python roda no seu navegador. Nada é enviado para servidores.</footer>
+
+<script>
+/* Programa Python (guardado em base64, não aparece na tela) */
+const codigoB64 = "Y29udGEgPSB7ImFsYW5hIjogIjEyMyIgfQpIaXN0b3JpY29fZGVfY29tcHJhcyA9IHsiY29tYW5kYTEiOiB7J3N1Y28nOiAyLCAnY294aW5oYSc6IDIsICdjYWZlJzogMX0sfQpUYXhhcyA9IHsicGl4IjogMTAsICJjcmVkaXRvXzJ4IjogMjAsICJjcmVkaXRvXzN4IjogMjUsICJib2xldG8iOiAxMH0KcHJvZHV0b3MgPSB7ImNhZmUiOiAyLjUwLCAic3VjbyI6IDUuMDAsICJjb3hpbmhhIjogNS4wMCwgIm9yZWxoYSI6IDUuMDAsICJib2xvIjogN30KCnBpeCA9IDEKZGViaXRvID0gMgpjcmVkaXRvXzJ4ID0gMwpjcmVkaXRvXzN4ID0gNApib2xldG8gPSA1Cgpsb2d1aW4gPSBGYWxzZQptZW51X2luaWNpYWwgPSBGYWxzZQoKZGVmIFByb2R1dG9zKCk6CiAgICBmb3IgcHJvZHV0bywgcHJlw6dvIGluIHByb2R1dG9zLml0ZW1zKCk6CiAgICAgICAgcHJpbnQoZiJ7cHJvZHV0b306IFIkIHtwcmXDp286IC4yZn0iKQoKZGVmIGFkaWNpb25hcl9wcm9kdXRvcygpOgogICAgbm9tZV9wcm9kdXRvID0gaW5wdXQoImRpZ2l0ZSBvIG5vbWUgZG8gcHJvZHV0bzogIikKICAgIHByZcOnb19wcm9kdXRvID0gaW50KGlucHV0KCJcbmRpZ2l0ZSBvIHByZcOnbyBkbyBwcm9kdXRvOiAiKSkKICAgIHByb2R1dG9zW25vbWVfcHJvZHV0b10gPSBwcmXDp29fcHJvZHV0bwogICAgcHJpbnQoIlxubm92byBwcm9kdXRvIGFkaWNpb25hZG8hIikKCmRlZiBIaXN0b3JpY29fY29tcHJhcygpOgogICAgZm9yIG5vbWVfY29tYW5kYSwgZGFkb3MgaW4gSGlzdG9yaWNvX2RlX2NvbXByYXMuaXRlbXMoKToKICAgICAgICBwcmludChmIlxue25vbWVfY29tYW5kYX06IHtkYWRvc30iKQoKZGVmIGNhbGN1bGFyX3AgKHZhbG9yX3Byb2R1dG8sdl9wKToKICAgIHZfZGVjaW1hbCA9IHZhbG9yX3Byb2R1dG8gLyAxMDAKICAgIGFjcmVjaW1vID0gdl9wICogdl9kZWNpbWFsCiAgICByZXR1cm4gYWNyZWNpbW8KCmRlZiBkZXNjb250byAodG90YWwsIHZfcCk6CiAgICB2X2RlY2ltYWwgPSB2X3AgLyAxMDAKICAgIHJlZHXDp8OjbyA9IHRvdGFsICogdl9kZWNpbWFsCiAgICByZXR1cm4gcmVkdcOnw6NvCgpkZWYgaW5pY2lhcl9jb21wcmEoKToKICAgIGNvbWFuZGEgPSB7fQoKICAgIHByaW50KCJQcm9kdXRvczoiKQogICAgZm9yIGl0ZW5zLCBwcmXDp28gaW4gcHJvZHV0b3MuaXRlbXMoKToKICAgICAgICBwcmludChmIntpdGVuc30gUiQge3ByZcOnb30iKSAgIAogICAgd2hpbGUgVHJ1ZToKICAgICAgICBwcm9kdXRvID0gaW5wdXQoIlxuZXNjb2xoYSB1bSBpdGVuLCBvdSBkaWdpdGUgJ2ZpbmFsaXphcicgcGFyYSBmZWNoYXIgYSBjb250YTogIikubG93ZXIoKQogICAgICAgIGlmIHByb2R1dG8gPT0gImZpbmFsaXphciI6CiAgICAgICAgICAgIGJyZWFrCiAgICAgICAgZWxzZTogICAgCiAgICAgICAgICAgIGlmIHByb2R1dG8gaW4gcHJvZHV0b3M6CiAgICAgICAgICAgICAgICBxdWFudGlkYWRlID0gYWJzKGludChpbnB1dCgiXG5EaWdpdGUgYSBxdWFudGlkYWRlOiAiKSkpCiAgICAgICAgICAgICAgICBjb21hbmRhW3Byb2R1dG9dID0gcXVhbnRpZGFkZQogICAgICAgICAgICAgICAgCiAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICBwcmludCgiUHJvZHV0byBuw6NvIGRpc3Bvbml2ZWwiKQoKICAgIHRvdGFsID0gc3VtKHByb2R1dG9zW3Byb2R1dG9dICogcXVhbnRpZGFkZSBmb3IgcHJvZHV0bywgcXVhbnRpZGFkZSBpbiBjb21hbmRhLml0ZW1zKCkpCiAgICBwcmludChmIlxuY29tYW5kYSBmaW5hbGl6YWRhLiB0b3RhbCBhIHBhZ2FyOiBSJCIsIHRvdGFsKQogICAgY29tYW5kYVsiVG90YWwiXSA9IHRvdGFsCiAgICBwcmludChjb21hbmRhKQogICAgZm9ybWFfUGFnYW1lbnRvID0gaW5wdXQoZiJcbmRlc2VqYSBmaW5hbGl6YXIgYSBjb21wcmE/XG5cblNlIHNpbSwgZGlnaXRlIFtzaW1dIVxuc2UgbsOjbywgZGlnaXRlIFtuw6NvXSFcbiIpLmxvd2VyKCkKICAgIAogICAgaWYgZm9ybWFfUGFnYW1lbnRvID09ICJzaW0iOiAKICAgICAgICBwcmludChmIlxuZm9ybWFzIGRlIHBhZ2FtZW50byAtIHZhbG9yZXMgZGUgYWNyZXNjaW1vXG5cbiBbe3BpeH1dIHBpeCA9IDEwJVxuIFt7ZGViaXRvfV0gRGViaXRvID0gc2VtIGNvYnJhbsOnYVxuW3tjcmVkaXRvXzJ4fV0gQ2FydMOjbyBkZSBjcmVkaXRvKDJ4KSA9IDUlXG4gW3tjcmVkaXRvXzN4fV0gY2FydMOjbyBkZSBjcmVkaXRvKDN4KSA9IDEwJVxuIFt7Ym9sZXRvfV0gYm9sZXRvIGJhbmNhcmlvID0gMTIlIiApCiAgICAgICAgZm9ybWFfUGFnYW1lbnRvID0gaW50KGlucHV0KCJcbmVzY29saGEgc3VhIGZvcm1hIGRlIHBhZ2FtZW50byIpKQoKICAgICAgICBpZiBmb3JtYV9QYWdhbWVudG8gPT0gcGl4OgogICAgICAgICAgICBhY3JlY2ltbyA9IGNhbGN1bGFyX3AodG90YWwsMTAgKQogICAgICAgICAgICB2YWxvcl90b3RhbCA9IHRvdGFsIC0gYWNyZWNpbW8KICAgICAgICAgICAgcHJpbnQoZiJcbm8gdmFsb3IgdG90YWwgZGEgc3VhIGNvbXByYSDDqTogUiQge3ZhbG9yX3RvdGFsOi4yZn0iKQogICAgICAgICAgICBmaW5hbGl6YXJfY29tcHJhID0gc3RyKGlucHV0KGYiXG5cbmRlc2VqYSBmaW5hbGl6YXIgYSBjb21wcmE/XG5cblNlIHNpbSwgZGlnaXRlIFtzaW1dIVxuc2UgbsOjbywgZGlnaXRlIFtuYW9dIVxuIikpLmxvd2VyKCkKICAgICAgICAgICAgaWYgZmluYWxpemFyX2NvbXByYSA9PSAic2ltIjoKICAgICAgICAgICAgICAgbnVtZXJvID0gbGVuKEhpc3Rvcmljb19kZV9jb21wcmFzKSArIDEKICAgICAgICAgICAgICAgSGlzdG9yaWNvX2RlX2NvbXByYXNbZiJjb21hbmRhe251bWVyb30iXSA9IGNvbWFuZGEuY29weSgpCiAgICAgICAgICAgICAgIHByaW50KCJcbkhpc3TDs3JpY28gZGUgY29tcHJhczoiKQogICAgICAgICAgICAKICAgICAgICBlbGlmIGZvcm1hX1BhZ2FtZW50byA9PSBjcmVkaXRvXzJ4OgogICAgICAgICAgICBhY3JlY2ltbyA9IGNhbGN1bGFyX3AodG90YWwsNSApCiAgICAgICAgICAgIHZhbG9yX3RvdGFsID0gdG90YWwgKyBhY3JlY2ltbwogICAgICAgICAgICBwcmludChmIlxubyB2YWxvciB0b3RhbCBkYSBzdWEgY29tcHJhIMOpOiBSJCB7dmFsb3JfdG90YWw6LjJmfSIpCiAgICAgICAgICAgIGZpbmFsaXphcl9jb21wcmEgPSBzdHIoaW5wdXQoZiJcblxuZGVzZWphIGZpbmFsaXphciBhIGNvbXByYT9cblxuU2Ugc2ltLCBkaWdpdGUgW3NpbV0hXG5zZSBuw6NvLCBkaWdpdGUgW25hb10hXG4iKSkubG93ZXIoKQogICAgICAgICAgICBpZiBmaW5hbGl6YXJfY29tcHJhID09ICJzaW0iOgogICAgICAgICAgICAgICBudW1lcm8gPSBsZW4oSGlzdG9yaWNvX2RlX2NvbXByYXMpICsgMQogICAgICAgICAgICAgICBIaXN0b3JpY29fZGVfY29tcHJhc1tmImNvbWFuZGF7bnVtZXJvfSJdID0gY29tYW5kYS5jb3B5KCkKCiAgICAgICAgZWxpZiBmb3JtYV9QYWdhbWVudG8gPT0gY3JlZGl0b18zeDoKICAgICAgICAgICAgYWNyZWNpbW8gPSBjYWxjdWxhcl9wKHRvdGFsLDEwICkKICAgICAgICAgICAgdmFsb3JfdG90YWwgPSB0b3RhbCArIGFjcmVjaW1vCiAgICAgICAgICAgIHByaW50KGYiXG5vIHZhbG9yIHRvdGFsIGRhIHN1YSBjb21wcmEgw6k6IFIkIHt2YWxvcl90b3RhbDouMmZ9IikKICAgICAgICAgICAgZmluYWxpemFyX2NvbXByYSA9IHN0cihpbnB1dChmIlxuXG5kZXNlamEgZmluYWxpemFyIGEgY29tcHJhP1xuXG5TZSBzaW0sIGRpZ2l0ZSBbc2ltXSFcbnNlIG7Do28sIGRpZ2l0ZSBbbmFvXSFcbiIpKS5sb3dlcigpCiAgICAgICAgICAgIGlmIGZpbmFsaXphcl9jb21wcmEgPT0gInNpbSI6CiAgICAgICAgICAgICAgIG51bWVybyA9IGxlbihIaXN0b3JpY29fZGVfY29tcHJhcykgKyAxCiAgICAgICAgICAgICAgIEhpc3Rvcmljb19kZV9jb21wcmFzW2YiY29tYW5kYXtudW1lcm99Il0gPSBjb21hbmRhLmNvcHkoKQogICAgICAgICAgICAgCgogICAgICAgIGVsaWYgZm9ybWFfUGFnYW1lbnRvID09IGRlYml0bzoKICAgICAgICAgICAgcHJpbnQoZiJcbm8gdmFsb3IgdG90YWwgZGEgc3VhIGNvbXByYSDDqTogUiQge3RvdGFsOi4yZn0iKQogICAgICAgICAgICBmaW5hbGl6YXJfY29tcHJhID0gc3RyKGlucHV0KGYiXG5cbmRlc2VqYSBmaW5hbGl6YXIgYSBjb21wcmE/XG5cblNlIHNpbSwgZGlnaXRlIFtzaW1dIVxuc2UgbsOjbywgZGlnaXRlIFtuYW9dIVxuIikpLmxvd2VyKCkKICAgICAgICAgICAgaWYgZmluYWxpemFyX2NvbXByYSA9PSAic2ltIjoKICAgICAgICAgICAgICAgbnVtZXJvID0gbGVuKEhpc3Rvcmljb19kZV9jb21wcmFzKSArIDEKICAgICAgICAgICAgICAgSGlzdG9yaWNvX2RlX2NvbXByYXNbZiJjb21hbmRhe251bWVyb30iXSA9IGNvbWFuZGEuY29weSgpCgogICAgICAgIGVsaWYgZm9ybWFfUGFnYW1lbnRvID09IGJvbGV0bzoKICAgICAgICAgICAgYWNyZWNpbW8gPSBjYWxjdWxhcl9wKHRvdGFsLDEyICkKICAgICAgICAgICAgdmFsb3JfdG90YWwgPSB0b3RhbCArIGFjcmVjaW1vCiAgICAgICAgICAgIHByaW50KGYiXG5vIHZhbG9yIHRvdGFsIGRhIHN1YSBjb21wcmEgw6k6IFIkIHt2YWxvcl90b3RhbDouMmZ9IikKICAgICAgICAgICAgZmluYWxpemFyX2NvbXByYSA9IHN0cihpbnB1dChmIlxuXG5kZXNlamEgZmluYWxpemFyIGEgY29tcHJhP1xuXG5TZSBzaW0sIGRpZ2l0ZSBbc2ltXSFcbnNlIG7Do28sIGRpZ2l0ZSBbbmFvXSFcbiIpKS5sb3dlcigpCiAgICAgICAgICAgIGlmIGZpbmFsaXphcl9jb21wcmEgPT0gInNpbSI6CiAgICAgICAgICAgICAgICBudW1lcm8gPSBsZW4oSGlzdG9yaWNvX2RlX2NvbXByYXMpICsgMQogICAgICAgICAgICAgICAgSGlzdG9yaWNvX2RlX2NvbXByYXNbZiJjb21hbmRhe251bWVyb30iXSA9IGNvbWFuZGEuY29weSgpCgogICAgICAgIGVsc2U6CiAgICAgICAgICAgIHByaW50KCJvcMOnw6NvIGludmFsaWRhLCBlc2NvbGhhIHVtYSBkYXMgb3DDp8O1ZXMgYWNpbWEhIikKICAgIAoKCgp3aGlsZSBsb2d1aW4gPT0gRmFsc2U6CiAgICBwcmludChmIlxuYmVtLXZpbmRvIVxuXG5qYSBwb3NzdWkgdW0gdXN1YXJpbz9cblxuU2Ugc2ltLCBkaWdpdGUgW3NpbV0hXG5zZSBuw6NvLCBkaWdpdGUgW27Do29dIVxuIikKCiAgICBlbnRyYWRhMSA9IGlucHV0KCJwb3NzdWkgdXN1YXJpbz86ICIpLmxvd2VyKCkKCiAgICBpZiBlbnRyYWRhMSA9PSAic2ltIjoKCiAgICAgICAgdXN1YXJpbyA9IHN0cihpbnB1dCgiZGlnaXRlIHNldSBub21lIGRlIHVzdWFyaW86ICIpKS5sb3dlcigpCgogICAgICAgIGlmIHVzdWFyaW8gaW4gY29udGE6CgogICAgICAgICAgICBzZW5oYSA9IGlucHV0KCJkaWdpdGUgc3VhIHNlbmhhOiAiKS5sb3dlcigpCgogICAgICAgICAgICBpZiBjb250YVt1c3VhcmlvXSA9PSBzZW5oYToKICAgICAgICAgICAgICAgIGxvZ3VpbiA9IFRydWUKICAgICAgICAgICAgICAgIHByaW50KCJcbmxvZ3VpbiByZWFsaXphZG8gY29tIHN1Y2Vzc28sIGJlbS12aW5kbyIpCgogICAgICAgICAgICAgICAgd2hpbGUgbG9ndWluID09IFRydWU6CgogICAgICAgICAgICAgICAgICAgIG1lbnVfaW5pY2lhbCA9IFRydWUKICAgICAgICAgICAgICAgICAgICB3aGlsZSBtZW51X2luaWNpYWwgPT0gVHJ1ZToKICAgICAgICAgICAgICAgICAgICAgICAgcHJpbnQoIlxuXG49PT09PT09PT09PT0gTWVudSBJbmljaWFsID09PT09PT09PT09PVxuXG4tLS0tLS0tLS0tLS1pbmljaWFyIGNvbXByYS0tLS0tLS0tLS0tLVxuLS0tLS0tLS0tSGlzdG9yaWNvIGRlIGNvbXByYXMtLS0tLS0tLS1cbi0tLS0tLS0tLS0tLS0tLVByb2R1dG9zLS0tLS0tLS0tLS0tLS0tXG4tLS0tLS0tLS0tQ2FkYXN0cmFyIHByb2R1dG9zLS0tLS0tLS0tLVxuLS0tLS0tLS0tLS0tLS0tLS1TYWlyLS0tLS0tLS0tLS0tLS0tLS1cblxuPT09PSBFc2NvbGhhIHVtYSBkYXMgb3DDp8O1ZXMgYWNpbWEhID09PVxuIikKICAgICAgICAgICAgICAgICAgICAgICAgRnVuw6fDtWVzID0gc3RyKGlucHV0KCI6ICIpKS5sb3dlcigpCgogICAgICAgICAgICAgICAgICAgICAgICBpZiBGdW7Dp8O1ZXMgPT0gImluaWNpYXIgY29tcHJhIjoKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGluaWNpYXJfY29tcHJhKCkKICAgICAgICAgICAgICAgICAgICAgICAgZWxpZiBGdW7Dp8O1ZXMgPT0gImhpc3RvcmljbyBkZSBjb21wcmFzIjoKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGZvciBub21lX2NvbWFuZGEsIGRhZG9zIGluIEhpc3Rvcmljb19kZV9jb21wcmFzLml0ZW1zKCk6CiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgcHJpbnQoZiJcbntub21lX2NvbWFuZGF9OiB7ZGFkb3N9IikKICAgICAgICAgICAgICAgICAgICAgICAgZWxpZiBGdW7Dp8O1ZXMgPT0gInByb2R1dG9zIjoKCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBQcm9kdXRvcygpCgogICAgICAgICAgICAgICAgICAgICAgICBlbGlmIEZ1bsOnw7VlcyA9PSJjYWRhc3RyYXIgcHJvZHV0b3MiOgoKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGFkaWNpb25hcl9wcm9kdXRvcygpCgogICAgICAgICAgICAgICAgICAgICAgICBlbGlmIEZ1bsOnw7VlcyA9PSAic2FpciI6CiAgICAgICAgICAgICAgICAgICAgICAgICAgICBkZXNsb2dhciA9IHN0cihpbnB1dCgiZGVzZWphIGRlc2ZhemVyIG8gbG9ndWluPzogIikpLmxvd2VyKCkKCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiBkZXNsb2dhciA9PSAic2ltIjoKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2d1aW4gPSBGYWxzZQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIG1lbnVfaW5pY2lhbCA9IEZhbHNlCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbGlmIGRlc2xvZ2FyID09ICJuYW8iOgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHByaW50KCJPYnJpZ2FkbywgYXRlIG1haXMgdGFyZGUhIikKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBicmVhawogICAgICAgICAgICAgICAgICAgICAgICBlbHNlOgogICAgICAgICAgICAgICAgICAgICAgICAgICAgcHJpbnQoIm9ww6fDo28gaW52YWxpZGEsIGVzY29saGEgdW1hIGRhcyBvcMOnw7VlcyBkaXNwb25pdmVpcyEiKQoKICAgICAgICAgICAgZWxpZiBjb250YVt1c3VhcmlvXSAhPSBzZW5oYToKICAgICAgICAgICAgICAgIHByaW50KCJzZW5oYSBpbmNvcnJldGEsIHRlbnRlIG5vdmFtZW50ZSEiKQoKICAgICAgICBlbHNlOgogICAgICAgICAgICBwcmludCgidXN1YXJpbyBuw6NvIGVuY29udHJhZG8hIikgICAgCgogICAgZWxpZiBlbnRyYWRhMSBpbiAoIm7Do28iLCAibmFvIik6CiAgICAgICAgcHJpbnQoZiJcbmRlc2VqYSBjcmlhciB1bSB1c3VhcmlvP1xuXG5TZSBzaW0sIGRpZ2l0ZSBbc2ltXSFcblNlIG7Do28sIGRpZ2l0ZSBbbmFvXSEiKQogICAgICAgIGVudHJhZGEyID0gaW5wdXQoIlxuQ3JpYXIgdXN1YXJpbz86ICIpLmxvd2VyKCkKCiAgICAgICAgaWYgZW50cmFkYTIgPT0gInNpbSI6CiAgICAgICAgICAgIHVzdWFyaW8gPSBzdHIoaW5wdXQoIlxuRXNjb2xoYSB1bSBub21lIGRlIHVzdWFyaW86ICIpKS5sb3dlcigpCiAgICAgICAgICAgIHNlbmhhID0gaW5wdXQoIkVzY29saGEgdW1hIHNlbmhhOiAiKS5sb3dlcigpCgogICAgICAgICAgICBjb250YVt1c3VhcmlvXSA9IHNlbmhhCgogICAgICAgICAgICBwcmludCgiXG5Ob3ZvIHVzdWFyaW8gYWRpY2lvbmFkbyBjb20gc3VjZXNzbyFcblxuUmV0b3JuZSBhbyBtZW51IGluaWNpYWwuIikKCiAgICAgICAgZWxpZiBlbnRyYWRhMiBpbiAoIm7Do28iLCAibmFvIik6CiAgICAgICAgICAgIHByaW50KCJPYnJpZ2FkbywgYXRlIG1haXMgdGFyZGUhIikKICAgIGVsc2U6CiAgICAgICAgcHJpbnQoIm9ww6fDo28gaW52YWxpZGEhIEVzY29saGEgdW1hIGRhcyBvcMOnw7VlcyBhY2ltYSEiKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgCgogICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgICAgICAKCgo=";
+const codigo = new TextDecoder().decode(Uint8Array.from(atob(codigoB64), c => c.charCodeAt(0)));
+
+const screen = document.getElementById("screen");
+const btn = document.getElementById("run");
+let pyodide = null, activeInput = null;
+
+function write(text, cls) {
+  const s = document.createElement("span");
+  if (cls) s.className = cls;
+  s.textContent = text;
+  screen.appendChild(s);
+  screen.scrollTop = screen.scrollHeight;
+}
+
+function lerLinha(prompt) {
+  return new Promise((resolve) => {
+    if (prompt) write(prompt);
+    const inp = document.createElement("input");
+    inp.className = "line"; inp.type = "text"; inp.size = 1;
+    inp.autocomplete = "off"; inp.autocapitalize = "off"; inp.spellcheck = false;
+    inp.setAttribute("aria-label", "Resposta do programa");
+    inp.addEventListener("input", () => { inp.size = Math.max(1, inp.value.length + 1); });
+    inp.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      const v = inp.value;
+      inp.remove(); activeInput = null;
+      write(v + "\n", "typed");
+      resolve(v);
+    });
+    screen.appendChild(inp);
+    activeInput = inp;
+    inp.focus();
+    screen.scrollTop = screen.scrollHeight;
+  });
+}
+screen.addEventListener("click", () => { if (activeInput) activeInput.focus(); });
+
+const PREPARO = `
+import ast
+
+def _nome(c):
+    f = c.func
+    if isinstance(f, ast.Name): return f.id
+    if isinstance(f, ast.Attribute): return f.attr
+    return None
+
+def _preparar(src):
+    tree = ast.parse(src)
+    funcs = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.FunctionDef):
+            funcs.setdefault(n.name, []).append(n)
+    asyncs = set()
+    mudou = True
+    while mudou:
+        mudou = False
+        for nome, nos in funcs.items():
+            if nome in asyncs: continue
+            for fn in nos:
+                if any(isinstance(c, ast.Call) and _nome(c) in (asyncs | {"input"}) for c in ast.walk(fn)):
+                    asyncs.add(nome); mudou = True; break
+
+    class T(ast.NodeTransformer):
+        def visit_Call(self, node):
+            self.generic_visit(node)
+            if _nome(node) in (asyncs | {"input"}):
+                return ast.copy_location(ast.Await(value=node), node)
+            return node
+        def visit_FunctionDef(self, node):
+            self.generic_visit(node)
+            if node.name in asyncs:
+                novo = ast.AsyncFunctionDef(name=node.name, args=node.args, body=node.body,
+                    decorator_list=node.decorator_list, returns=node.returns, type_comment=None)
+                return ast.copy_location(novo, node)
+            return node
+
+    tree = T().visit(tree)
+    ast.fix_missing_locations(tree)
+    return ast.unparse(tree)
+
+async def input(prompt=""):
+    return str(await _js_input(str(prompt)))
+`;
+
+async function executar() {
+  btn.disabled = true; btn.textContent = "Rodando…";
+  if (activeInput) { activeInput.remove(); activeInput = null; }
+  screen.textContent = "";
+  try {
+    const ns = pyodide.toPy({});
+    ns.set("__name__", "__main__");
+    ns.set("_js_input", lerLinha);
+    pyodide.runPython(PREPARO, { globals: ns });
+    const fonte = ns.get("_preparar")(codigo);
+    await pyodide.runPythonAsync(fonte, { globals: ns });
+    write("\n[programa finalizado]\n", "sys");
+  } catch (e) {
+    const linhas = String(e.message || e).trim().split("\n");
+    write("\n" + linhas.slice(-4).join("\n") + "\n", "err");
+  }
+  btn.disabled = false; btn.textContent = "Reiniciar";
+}
+
+(async () => {
+  write("Carregando Python… na primeira vez pode levar alguns segundos.\n", "sys");
+  const dec = new TextDecoder(), decE = new TextDecoder();
+  pyodide = await loadPyodide();
+  pyodide.setStdout({ write: (b) => { write(dec.decode(b, { stream: true })); return b.length; } });
+  pyodide.setStderr({ write: (b) => { write(decE.decode(b, { stream: true }), "err"); return b.length; } });
+  btn.onclick = executar;
+  executar();
+})().catch((e) => { write("Não foi possível carregar o Python: " + e, "err"); });
+</script>
+</body>
+</html>
